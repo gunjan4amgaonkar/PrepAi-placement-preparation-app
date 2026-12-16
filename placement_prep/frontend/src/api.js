@@ -1,5 +1,8 @@
 // Tiny helper for calling the PrepAI backend.
-const BASE = import.meta.env.VITE_API_URL || "http://localhost:5000";
+// Local dev (npm run dev): backend on localhost:5000. Production: same origin as the page,
+// because the backend serves the frontend. VITE_API_URL overrides both if ever needed.
+const BASE =
+  import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? "http://localhost:5000" : "");
 
 export async function postJson(path, body) {
   let response;

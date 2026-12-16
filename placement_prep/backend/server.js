@@ -13,12 +13,21 @@ const ai = process.env.GEMINI_API_KEY
   ? new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })
   : null;
 
-app.use(cors());
-app.use(express.json({ limit: "20kb" }));
+// Set FRONTEND_URL (comma-separated for several) to restrict CORS to your deployed frontend.
+// If it is not set, all origins are allowed (fine for local development).
+const allowedOrigins = (process.env.FRONTEND_URL || "")
+  .split(",")
+  .map((o) => o.trim().replace(/\/$/, ""))
+  .filter(Boolean);
 
-app.get("/", (req, res) => {
-  res.json({ message: "PrepAI backend is running!" });
-});
+app.use(
+  cors(
+    allowedOrigins.length
+      ? { origin: allowedOrigins }
+      : undefined
+  )
+);
+app.use(express.json({ limit: "20kb" }));
 
 app.get("/api/health", (req, res) => {
   res.json({
@@ -258,6 +267,24 @@ Rules:
     res.status(500).json({ error: "Could not get feedback. Check your API setup and try again." });
   }
 });
+
+// Serve the built frontend (frontend/dist) from this same server, so the whole
+// app lives on ONE URL. In local development the frontend runs on Vite instead.
+const path = require("path");
+const fs = require("fs");
+const distDir = path.join(__dirname, "..", "frontend", "dist");
+if (fs.existsSync(distDir)) {
+  app.use(express.static(distDir));
+  // Any non-API route returns the app (Express 5 safe, no "*" path pattern).
+  app.use((req, res, next) => {
+    if (req.method !== "GET" || req.path.startsWith("/api/")) return next();
+    res.sendFile(path.join(distDir, "index.html"));
+  });
+} else {
+  app.get("/", (req, res) => {
+    res.json({ message: "PrepAI backend is running! (frontend build not found)" });
+  });
+}
 
 app.listen(PORT, () => {
   console.log(`PrepAI backend running at http://localhost:${PORT}`);
